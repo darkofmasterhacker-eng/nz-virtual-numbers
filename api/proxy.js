@@ -1,5 +1,5 @@
 const IVASMS_API_KEY = process.env.IVASMS_API_KEY || '';
-const BASE = process.env.IVASMS_BASE_URL || 'https://www.ivasms.com';
+const BASE = (process.env.IVASMS_BASE_URL || 'https://www.ivasms.com').replace(/\/+$/, '');
 
 const SERVICES = [
   { id: 'tg', name: 'Telegram', icon: '✈️' },
@@ -24,8 +24,33 @@ function isHtml(str) {
   return /<\s*(!doctype|html|body|head|center|h1)/i.test(String(str || ''));
 }
 
+function extractList(payload) {
+  if (!payload || typeof payload !== 'object') return [];
+  const options = [
+    payload.data,
+    payload.numbers,
+    payload.messages,
+    payload.data?.data,
+    payload.data?.numbers,
+    payload.data?.messages
+  ];
+  return options.find(Array.isArray) || [];
+}
+
+function extractNumberValue(item) {
+  if (!item || typeof item !== 'object') return '';
+  return String(
+    item.number ||
+    item.phone_number ||
+    item.phone ||
+    item.msisdn ||
+    item.did ||
+    ''
+  ).trim();
+}
+
 async function fetchIvasV1(pathWithQuery) {
-  const url = `${BASE}${pathWithQuery}`;
+  const url = `${BASE}/api/v1${pathWithQuery}`;
   const r = await fetch(url, {
     method: 'GET',
     headers: {
@@ -62,28 +87,30 @@ export default async function handler(req, res) {
     }
 
     if (action === 'getNumber') {
-      const { service, country } = req.method === 'POST' ? req.body : req.query;
+      const { service } = req.method === 'POST' ? req.body : req.query;
       if (!service) return res.status(400).json({ success: false, message: 'service required' });
 
-      const queryStr = `/api/v1/messages?per_page=20&service=${encodeURIComponent(service)}&country=${encodeURIComponent(country || '0')}`;
-      const resp = await fetchIvasV1(queryStr);
+      const resp = await fetchIvasV1('/numbers?per_page=50&page=1');
 
       if (!resp.ok || isHtml(resp.text)) {
-        return res.status(resp.status === 200 ? 502 : resp.status).json({
+        return res.status(200).json({
           success: false,
           message: `IVASMS API returned ${resp.status}. Verify endpoint & API key permissions.`
         });
       }
 
-      const list = resp.json?.data || resp.json?.messages || [];
-      if (Array.isArray(list) && list.length > 0) {
-        const first = list[0];
+      const list = extractList(resp.json).filter(item => Boolean(extractNumberValue(item)));
+
+      if (list.length > 0) {
+        const picked = list[Math.floor(Math.random() * list.length)];
+        const num = extractNumberValue(picked);
         return res.status(200).json({
           success: true,
           data: {
-            id: first.id || first.number || String(Date.now()),
-            number: first.number || first.phone_number || '',
+            id: String(picked.id || num),
+            number: num,
             service,
+            range_name: picked.range_name || picked.range || '',
             status: 'waiting'
           }
         });
@@ -99,7 +126,7 @@ export default async function handler(req, res) {
       const { id } = req.method === 'POST' ? req.body : req.query;
       if (!id) return res.status(400).json({ success: false, message: 'id required' });
 
-      const resp = await fetchIvasV1('/api/v1/messages?per_page=50');
+      const resp = await fetchIvasV1(`/messages?number=${encodeURIComponent(id)}&per_page=20`);
       if (!resp.ok || isHtml(resp.text)) {
         return res.status(200).json({
           success: true,
@@ -107,10 +134,11 @@ export default async function handler(req, res) {
         });
       }
 
-      const items = resp.json?.data || resp.json?.messages || [];
-      const match = Array.isArray(items)
-        ? items.find(m => String(m.id || '') === String(id) || String(m.number || m.phone_number || '') === String(id))
-        : null;
+      const items = extractList(resp.json);
+      const match = items.find(m =>
+        String(m.id || '') === String(id) ||
+        extractNumberValue(m) === String(id)
+      ) || items[0];
 
       let otp = null;
       let status = 'waiting';
@@ -136,14 +164,17 @@ export default async function handler(req, res) {
     }
 
     if (action === 'balance') {
-      const resp = await fetchIvasV1('/api/v1/messages?per_page=1');
+      const resp = await fetchIvasV1('/statistics');
       if (!resp.ok || isHtml(resp.text)) {
         return res.status(200).json({
           success: false,
           message: `API error (${resp.status}) — check IVASMS_API_KEY in Vercel`
         });
       }
-      const bal = resp.json?.balance ?? resp.json?.data?.balance ?? 'Connected (check IVASMS portal)';
+      const earnings = resp.json?.summary?.earnings;
+      const bal = earnings && typeof earnings === 'object'
+        ? Object.entries(earnings).map(([cur, val]) => `${val} ${cur}`).join(', ')
+        : (resp.json?.balance ?? resp.json?.data?.balance ?? '0.00 USD');
       return res.status(200).json({ success: true, data: { balance: bal } });
     }
 
@@ -154,7 +185,7 @@ export default async function handler(req, res) {
       const dd = String(today.getDate()).padStart(2, '0');
       const startDate = `${yyyy}-${mm}-${dd}`;
 
-      const resp = await fetchIvasV1(`/api/v1/messages?per_page=50&start_date=${startDate}`);
+      const resp = await fetchIvasV1(`/messages?per_page=50&start_date=${startDate}`);
       if (!resp.ok || isHtml(resp.text)) {
         return res.status(200).json({
           success: true,
@@ -162,10 +193,16 @@ export default async function handler(req, res) {
         });
       }
 
-      const items = resp.json?.data || resp.json?.messages || [];
+      const items = extractList(resp.json);
+      const mapped = items.map(m => ({
+        phone_number: extractNumberValue(m) || '—',
+        otp_message: m.message || m.otp_message || m.otp || '—',
+        range: m.range_name || m.source || ''
+      }));
+
       return res.status(200).json({
         success: true,
-        data: { otp_messages: Array.isArray(items) ? items : [] }
+        data: { otp_messages: mapped }
       });
     }
 
