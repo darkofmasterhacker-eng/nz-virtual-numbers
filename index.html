@@ -80,6 +80,18 @@
           <div class="card" id="services">
             <h2>📡 All Services – Choose & Get Number</h2>
             <div class="services-grid" id="servicesGrid"></div>
+
+            <div id="numbersBrowserBox" style="margin-top:16px;">
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+                <label for="countrySelect" style="font-size:14px;">Country / Range:</label>
+                <select id="countrySelect" style="padding:8px 12px;border-radius:8px;background:#111827;color:#fff;border:1px solid #374151;">
+                  <option value="all">All Countries / Ranges</option>
+                </select>
+                <span id="numbersCountBadge" style="font-size:13px;opacity:0.85;"></span>
+              </div>
+              <div id="numbersList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;"></div>
+            </div>
+
             <div id="activeBox" class="active-box hidden">
               <div class="text-muted">Active Number</div>
               <div class="big-num" id="activeNumber">—</div>
