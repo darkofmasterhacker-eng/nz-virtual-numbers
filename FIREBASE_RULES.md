@@ -10,7 +10,13 @@
         ".write": "auth != null && auth.uid == $uid",
         "history": {
           ".read": "auth != null && (auth.uid == $uid || root.child('admins').child(auth.uid).exists())",
-          ".write": "auth != null && auth.uid == $uid"
+          ".write": "auth != null && auth.uid == $uid",
+          ".indexOn": ["ts"]
+        },
+        "numbers": {
+          ".read": "auth != null && (auth.uid == $uid || root.child('admins').child(auth.uid).exists())",
+          ".write": "auth != null && auth.uid == $uid",
+          ".indexOn": ["createdAt", "ts"]
         }
       },
       ".read": "auth != null && root.child('admins').child(auth.uid).exists()",
