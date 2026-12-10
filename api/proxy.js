@@ -152,32 +152,20 @@ export default async function handler(req, res) {
           id: String(item.id || num || idx),
           number: num,
           range_name: countryLabel,
-          rate: rate !== '' ? `${rate} ${currency}`.trim() : '',
-          raw: item
+          rate: rate !== '' ? `${rate} ${currency}`.trim() : ''
         };
       });
 
-      let serviceScoped = normalizedAll;
-      if (service && service !== 'all' && service !== 'ot') {
-        const svcObj = SERVICES.find(s => s.id === service);
-        const keywords = [service, svcObj?.name?.toLowerCase()].filter(Boolean);
-        const svcMatched = normalizedAll.filter(n => {
-          const textBlob = JSON.stringify(n.raw || {}).toLowerCase();
-          return keywords.some(k => textBlob.includes(k));
-        });
-        if (svcMatched.length > 0) {
-          serviceScoped = svcMatched;
-        }
-      }
-
       const countries = Array.from(
-        new Set(serviceScoped.map(n => n.range_name).filter(Boolean))
+        new Set(normalizedAll.map(n => n.range_name).filter(Boolean))
       );
 
-      let filtered = serviceScoped;
+      let filtered = normalizedAll;
       if (country && country !== 'all' && country !== '0') {
         const cLower = country.toLowerCase();
-        filtered = serviceScoped.filter(n => n.range_name.toLowerCase() === cLower || n.range_name.toLowerCase().includes(cLower));
+        filtered = normalizedAll.filter(
+          n => n.range_name.toLowerCase() === cLower || n.range_name.toLowerCase().includes(cLower)
+        );
       }
 
       const first = filtered[0] || null;
@@ -188,15 +176,11 @@ export default async function handler(req, res) {
           id: first ? first.id : '',
           number: first ? first.number : '',
           range_name: first ? first.range_name : '',
+          service,
           status: 'waiting',
           total: filtered.length,
           countries,
-          numbers: filtered.map(n => ({
-            id: n.id,
-            number: n.number,
-            range_name: n.range_name,
-            rate: n.rate
-          }))
+          numbers: filtered
         }
       });
     }
