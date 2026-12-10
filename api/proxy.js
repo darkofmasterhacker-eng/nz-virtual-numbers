@@ -2,6 +2,7 @@ const IVASMS_API_KEY = process.env.IVASMS_API_KEY || '';
 const BASE = (process.env.IVASMS_BASE_URL || 'https://www.ivasms.com').replace(/\/+$/, '');
 
 const SERVICES = [
+  { id: 'all', name: 'All Services', icon: '🌐' },
   { id: 'tg', name: 'Telegram', icon: '✈️' },
   { id: 'wa', name: 'WhatsApp', icon: '💬' },
   { id: 'fb', name: 'Facebook', icon: '📘' },
@@ -49,6 +50,18 @@ function extractNumberValue(item) {
   ).trim();
 }
 
+function extractRangeLabel(item) {
+  if (!item || typeof item !== 'object') return 'General';
+  return String(
+    item.range_name ||
+    item.range ||
+    item.country_name ||
+    item.country ||
+    item.source ||
+    'General'
+  ).trim();
+}
+
 async function fetchIvasV1(pathWithQuery) {
   const url = `${BASE}/api/v1${pathWithQuery}`;
   const r = await fetch(url, {
@@ -86,11 +99,12 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, data: SERVICES });
     }
 
-    if (action === 'getNumber') {
-      const { service } = req.method === 'POST' ? req.body : req.query;
-      if (!service) return res.status(400).json({ success: false, message: 'service required' });
+    if (action === 'getNumber' || action === 'getNumbers') {
+      const params = req.method === 'POST' ? req.body : req.query;
+      const service = String(params?.service || 'all').toLowerCase().trim();
+      const country = String(params?.country || 'all').trim();
 
-      const resp = await fetchIvasV1('/numbers?per_page=50&page=1');
+      const resp = await fetchIvasV1('/numbers?per_page=100&page=1');
 
       if (!resp.ok || isHtml(resp.text)) {
         return res.status(200).json({
@@ -99,26 +113,71 @@ export default async function handler(req, res) {
         });
       }
 
-      const list = extractList(resp.json).filter(item => Boolean(extractNumberValue(item)));
+      const rawList = extractList(resp.json).filter(item => Boolean(extractNumberValue(item)));
 
-      if (list.length > 0) {
-        const picked = list[Math.floor(Math.random() * list.length)];
-        const num = extractNumberValue(picked);
+      const normalizedAll = rawList.map((item, idx) => {
+        const num = extractNumberValue(item);
+        const rangeLabel = extractRangeLabel(item);
+        const rate = item.a2p_rate ?? item.rate ?? '';
+        const currency = item.currency || '';
+        return {
+          id: String(item.id || num || idx),
+          number: num,
+          range_name: rangeLabel,
+          rate: rate !== '' ? `${rate} ${currency}`.trim() : '',
+          raw: item
+        };
+      });
+
+      const countries = Array.from(
+        new Set(normalizedAll.map(n => n.range_name).filter(Boolean))
+      );
+
+      let filtered = normalizedAll;
+      if (country && country !== 'all' && country !== '0') {
+        const cLower = country.toLowerCase();
+        filtered = filtered.filter(n => n.range_name.toLowerCase().includes(cLower));
+      }
+
+      if (service && service !== 'all' && service !== 'ot') {
+        const svcObj = SERVICES.find(s => s.id === service);
+        const keywords = [service, svcObj?.name?.toLowerCase()].filter(Boolean);
+        const svcMatched = filtered.filter(n => {
+          const textBlob = JSON.stringify(n.raw || {}).toLowerCase();
+          return keywords.some(k => textBlob.includes(k));
+        });
+        if (svcMatched.length > 0) {
+          filtered = svcMatched;
+        }
+      }
+
+      const listToShow = filtered.length > 0 ? filtered : normalizedAll;
+
+      if (!listToShow.length) {
         return res.status(200).json({
-          success: true,
-          data: {
-            id: String(picked.id || num),
-            number: num,
-            service,
-            range_name: picked.range_name || picked.range || '',
-            status: 'waiting'
-          }
+          success: false,
+          message: 'No number available right now. Try another service.'
         });
       }
 
+      const first = listToShow[0];
+
       return res.status(200).json({
-        success: false,
-        message: resp.json?.message || 'No number available right now. Try another service.'
+        success: true,
+        data: {
+          id: first.id,
+          number: first.number,
+          range_name: first.range_name,
+          status: 'waiting',
+          total: listToShow.length,
+          countries,
+          numbers: listToShow.map(n => ({
+            id: n.id,
+            number: n.number,
+            range_name: n.range_name,
+            rate: n.rate
+          }))
+        }
       });
     }
 
