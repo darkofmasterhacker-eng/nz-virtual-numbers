@@ -1,0 +1,18 @@
+{
+  "name": "nz-virtual-numbers",
+  "version": "1.0.0",
+  "description": "NZ Virtual Numbers - Premium Virtual SMS OTP Platform by Nawab Zada Hacker",
+  "private": true,
+  "scripts": {
+    "dev": "vercel dev",
+    "build": "echo 'Static site ready'",
+    "start": "vercel dev"
+  },
+  "dependencies": {
+    "firebase": "^10.14.0",
+    "firebase-admin": "^12.6.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

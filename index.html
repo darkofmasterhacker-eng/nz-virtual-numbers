@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NZ Virtual Numbers | Free Virtual SMS OTP Numbers Online</title>
+  <meta name="description" content="NZ Virtual Numbers - Get free temporary virtual phone numbers for WhatsApp, Telegram, Google, Facebook OTP verification. Fast, secure, private SMS reception by Nawab Zada Hacker." />
+  <meta name="keywords" content="virtual number, free otp, temporary phone number, whatsapp number, telegram otp, sms verification, receive sms online, virtual sms, NZ Virtual Numbers, Nawab Zada Hacker" />
+  <meta name="author" content="Nawab Zada Hacker" />
+  <meta name="robots" content="index, follow" />
+  <meta property="og:title" content="NZ Virtual Numbers | Free Virtual SMS OTP" />
+  <meta property="og:description" content="Get free temporary virtual numbers for OTP verification. WhatsApp, Telegram, Google and more." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="NZ Virtual Numbers" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#0a0e17" />
+  <link rel="canonical" href="https://nz-virtual-numbers.vercel.app/" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+
+  <!-- ========== LOCK GATE ========== -->
+  <div id="lock-gate">
+    <div class="lock-box">
+      <div class="lock-icon">🔒</div>
+      <h1>Tool Locked 🔒</h1>
+      <p class="subtitle">Follow my WhatsApp channels to unlock this Tool</p>
+
+      <div class="channel-list">
+        <a class="channel-btn" href="https://whatsapp.com/channel/0029VbB47ttDDmFNztpnZf2m" target="_blank" rel="noopener">
+          <i class="fab fa-whatsapp"></i> Follow Channel 1
+        </a>
+        <a class="channel-btn" href="https://whatsapp.com/channel/0029VbCThCbLikgHTAQX9k2n" target="_blank" rel="noopener">
+          <i class="fab fa-whatsapp"></i> Follow Channel 2
+        </a>
+        <a class="channel-btn" href="https://whatsapp.com/channel/0029VaUjhPYIt5rvVy9fpg3R" target="_blank" rel="noopener">
+          <i class="fab fa-whatsapp"></i> Follow Channel 3
+        </a>
+      </div>
+
+      <button id="verify-btn" class="verify-btn">
+        <i class="fas fa-unlock"></i> Verify & Unlock Tool
+      </button>
+      <p class="lock-note">After following all channels, click Verify to unlock</p>
+    </div>
+  </div>
+
+  <!-- ========== MAIN APP ========== -->
+  <div id="main-app">
+
+    <!-- Navbar -->
+    <nav class="navbar">
+      <div class="nav-inner">
+        <a href="/" class="logo">
+          <i class="fas fa-sms" style="color:var(--primary)"></i>
+          <span>NZ Virtual Numbers</span>
+          <span class="badge">VIP</span>
+        </a>
+        <ul class="nav-links" id="nav-links">
+          <li><a href="#dashboard" class="active">Dashboard</a></li>
+          <li><a href="#blog">Blog</a></li>
+          <li><a href="#about">About</a></li>
+        </ul>
+        <div class="nav-user">
+          <span id="user-info" style="display:none;font-size:0.85rem;color:var(--text-muted);margin-right:8px;"></span>
+          <button id="btn-login" class="btn-sm btn-outline">Login</button>
+          <button id="btn-register" class="btn-sm btn-primary">Register</button>
+          <button id="btn-logout" class="btn-sm btn-danger" style="display:none;">Logout</button>
+          <button class="hamburger" id="hamburger" aria-label="Menu"><i class="fas fa-bars"></i></button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Hero -->
+    <section class="hero">
+      <h1>Get Free <span>Virtual Numbers</span> for OTP</h1>
+      <p>Receive SMS verification codes instantly for WhatsApp, Telegram, Google, Facebook and 20+ services. Private, fast & secure.</p>
+      <div class="hero-stats">
+        <div class="stat-item"><div class="num">20+</div><div class="label">Services</div></div>
+        <div class="stat-item"><div class="num">40+</div><div class="label">Countries</div></div>
+        <div class="stat-item"><div class="num">Live</div><div class="label">OTP Feed</div></div>
+        <div class="stat-item"><div class="num">100%</div><div class="label">Free Access</div></div>
+      </div>
+    </section>
+
+    <!-- Dashboard -->
+    <div class="container" id="dashboard">
+      <div class="dash-grid">
+
+        <!-- Left: Services + Numbers -->
+        <div>
+          <div class="card" style="margin-bottom:20px;">
+            <div class="card-header">
+              <h3><i class="fas fa-th-large" style="color:var(--primary);margin-right:8px;"></i> Select Service</h3>
+            </div>
+            <div class="service-grid" id="service-grid">
+              <div class="empty-state"><i class="fas fa-spinner fa-spin"></i><p>Loading services...</p></div>
+            </div>
+
+            <div class="select-row">
+              <div class="select-group">
+                <label>Country</label>
+                <select id="country-select">
+                  <option value="">Select Country</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fas fa-phone-alt" style="color:var(--primary);margin-right:8px;"></i> Available Numbers</h3>
+            </div>
+            <div class="numbers-list" id="numbers-list">
+              <div class="empty-state">
+                <i class="fas fa-hand-pointer"></i>
+                <p>Select a service to see available numbers</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- User History -->
+          <div class="card" style="margin-top:20px;" id="history-card">
+            <div class="card-header">
+              <h3><i class="fas fa-history" style="color:var(--primary);margin-right:8px;"></i> Your Number History</h3>
+            </div>
+            <div class="history-list" id="history-list">
+              <div class="empty-state" style="padding:20px"><p>Login to see your history</p></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Live OTPs -->
+        <div>
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="fas fa-bolt" style="color:var(--gold);margin-right:8px;"></i> Live OTPs</h3>
+              <span style="font-size:0.75rem;color:var(--success);">● LIVE</span>
+            </div>
+            <div class="live-otp" id="live-otp-list">
+              <div class="empty-state" style="padding:20px">
+                <i class="fas fa-sms"></i>
+                <p>Waiting for incoming OTPs...</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Blog Section -->
+      <section class="content-section" id="blog">
+        <h2><i class="fas fa-newspaper" style="color:var(--primary);margin-right:8px;"></i> Latest Guides & Blog</h2>
+        <p>Learn how to use virtual numbers safely for account verification and privacy.</p>
+        <div class="blog-grid">
+          <article class="blog-card">
+            <h3>How to Get Free WhatsApp Number Online 2025</h3>
+            <p>Step by step guide to receive WhatsApp OTP using temporary virtual numbers without SIM card.</p>
+            <div class="date">Dec 2025 · 5 min read</div>
+          </article>
+          <article class="blog-card">
+            <h3>Best Free Virtual Number Services Compared</h3>
+            <p>Compare top free SMS receiving platforms for Google, Telegram, Instagram verification.</p>
+            <div class="date">Dec 2025 · 7 min read</div>
+          </article>
+          <article class="blog-card">
+            <h3>Protect Privacy with Temporary Phone Numbers</h3>
+            <p>Why using virtual numbers for OTP keeps your real number safe from spam and data leaks.</p>
+            <div class="date">Nov 2025 · 4 min read</div>
+          </article>
+          <article class="blog-card">
+            <h3>Receive Telegram OTP Without Personal Number</h3>
+            <p>Complete tutorial for creating Telegram accounts with free online numbers.</p>
+            <div class="date">Nov 2025 · 6 min read</div>
+          </article>
+        </div>
+      </section>
+
+      <!-- About -->
+      <section class="content-section" id="about">
+        <h2><i class="fas fa-info-circle" style="color:var(--primary);margin-right:8px;"></i> About NZ Virtual Numbers</h2>
+        <p>
+          NZ Virtual Numbers is a premium free platform that provides temporary virtual phone numbers 
+          for receiving SMS verification codes (OTP). Whether you need a number for WhatsApp, Telegram, 
+          Google, Facebook, Instagram or any other service — we make it simple and private.
+        </p>
+        <p>
+          Our system is built for speed and reliability. Numbers are refreshed regularly and live OTP 
+          feed shows incoming codes in real time. No registration required to browse, but creating a 
+          free account lets you track all numbers you have used.
+        </p>
+        <p>
+          <strong>Developer:</strong> Nawab Zada Hacker ☠️🦅 — building tools that empower users with privacy and convenience.
+        </p>
+      </section>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <div class="footer-inner">
+        <div>
+          <h4>NZ Virtual Numbers</h4>
+          <p>Free temporary virtual phone numbers for OTP verification. Fast, private and always online.</p>
+        </div>
+        <div>
+          <h4>Quick Links</h4>
+          <a href="#dashboard">Dashboard</a>
+          <a href="#blog">Blog</a>
+          <a href="#about">About Us</a>
+        </div>
+        <div>
+          <h4>Services</h4>
+          <a href="#dashboard">WhatsApp OTP</a>
+          <a href="#dashboard">Telegram Number</a>
+          <a href="#dashboard">Google Verification</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        © 2025 NZ Virtual Numbers · All rights reserved<br>
+        <span class="dev">Developer Nawab Zada Hacker ☠️🦅</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Login Modal -->
+  <div class="modal-overlay" id="modal-login">
+    <div class="modal" style="position:relative;">
+      <button class="modal-close" onclick="closeModal('login')">&times;</button>
+      <h2>Login</h2>
+      <form id="login-form">
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="login-email" required placeholder="you@email.com" />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="login-pass" required placeholder="••••••••" minlength="6" />
+        </div>
+        <div class="form-error" id="login-error"></div>
+        <button type="submit" class="btn btn-primary btn-full btn-lg" style="margin-top:8px;">Login</button>
+      </form>
+      <div class="modal-footer">
+        No account? <a href="#" onclick="closeModal('login');openModal('register');return false;">Register</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Register Modal -->
+  <div class="modal-overlay" id="modal-register">
+    <div class="modal" style="position:relative;">
+      <button class="modal-close" onclick="closeModal('register')">&times;</button>
+      <h2>Create Account</h2>
+      <form id="register-form">
+        <div class="form-group">
+          <label>Name</label>
+          <input type="text" id="reg-name" placeholder="Your name" />
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="reg-email" required placeholder="you@email.com" />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="reg-pass" required placeholder="Min 6 characters" minlength="6" />
+        </div>
+        <div class="form-error" id="reg-error"></div>
+        <button type="submit" class="btn btn-primary btn-full btn-lg" style="margin-top:8px;">Register</button>
+      </form>
+      <div class="modal-footer">
+        Already have account? <a href="#" onclick="closeModal('register');openModal('login');return false;">Login</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-analytics-compat.js"></script>
+  <script src="/js/firebase-config.js"></script>
+  <script src="/js/app.js"></script>
+
+  <!-- Structured data for SEO -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "NZ Virtual Numbers",
+    "description": "Free temporary virtual phone numbers for receiving SMS OTP verification codes",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Any",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "Nawab Zada Hacker"
+    }
+  }
+  </script>
+</body>
+</html>
