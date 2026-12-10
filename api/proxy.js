@@ -25,17 +25,28 @@ function isHtml(str) {
   return /<\s*(!doctype|html|body|head|center|h1)/i.test(String(str || ''));
 }
 
-function extractList(payload) {
-  if (!payload || typeof payload !== 'object') return [];
-  const options = [
-    payload.data,
-    payload.numbers,
-    payload.messages,
-    payload.data?.data,
-    payload.data?.numbers,
-    payload.data?.messages
-  ];
-  return options.find(Array.isArray) || [];
+function findFirstArray(obj, depth = 0) {
+  if (!obj || typeof obj !== 'object' || depth > 4) return [];
+  if (Array.isArray(obj)) return obj;
+
+  const priorityKeys = ['data', 'numbers', 'messages', 'items', 'list', 'results', 'result'];
+  for (const key of priorityKeys) {
+    if (Array.isArray(obj[key])) return obj[key];
+  }
+  for (const key of priorityKeys) {
+    if (obj[key] && typeof obj[key] === 'object') {
+      const found = findFirstArray(obj[key], depth + 1);
+      if (found.length) return found;
+    }
+  }
+  for (const val of Object.values(obj)) {
+    if (Array.isArray(val) && val.length > 0) return val;
+    if (val && typeof val === 'object') {
+      const found = findFirstArray(val, depth + 1);
+      if (found.length) return found;
+    }
+  }
+  return [];
 }
 
 function extractNumberValue(item) {
@@ -46,6 +57,7 @@ function extractNumberValue(item) {
     item.phone ||
     item.msisdn ||
     item.did ||
+    item.to ||
     ''
   ).trim();
 }
@@ -87,13 +99,22 @@ async function fetchAllNumbersPages() {
   const seen = new Set();
 
   for (let page = 1; page <= 10; page++) {
-    const resp = await fetchIvasV1(`/numbers?per_page=100&page=${page}`);
+    const queryPath = page === 1 ? '/numbers?per_page=100&page=1' : `/numbers?per_page=100&page=${page}`;
+    const resp = await fetchIvasV1(queryPath);
+
     if (!resp.ok || isHtml(resp.text)) {
-      if (page === 1) return { error: resp };
+      if (page === 1) {
+        const plainResp = await fetchIvasV1('/numbers');
+        if (plainResp.ok && !isHtml(plainResp.text)) {
+          const plainList = findFirstArray(plainResp.json).filter(item => Boolean(extractNumberValue(item)));
+          return { items: plainList };
+        }
+        return { error: resp };
+      }
       break;
     }
 
-    const list = extractList(resp.json).filter(item => Boolean(extractNumberValue(item)));
+    const list = findFirstArray(resp.json).filter(item => Boolean(extractNumberValue(item)));
     if (!list.length) break;
 
     let addedThisPage = 0;
@@ -111,6 +132,28 @@ async function fetchAllNumbersPages() {
   }
 
   return { items: combined };
+}
+
+async function fetchFallbackNumbersFromMessages() {
+  const resp = await fetchIvasV1('/messages?per_page=100');
+  if (!resp.ok || isHtml(resp.text)) return [];
+  const msgs = findFirstArray(resp.json);
+  const map = new Map();
+
+  msgs.forEach((m, idx) => {
+    const num = extractNumberValue(m);
+    if (!num) return;
+    if (!map.has(num)) {
+      map.set(num, {
+        id: String(m.id || num || idx),
+        number: num,
+        range_name: extractCountryLabel(m),
+        rate: ''
+      });
+    }
+  });
+
+  return Array.from(map.values());
 }
 
 export default async function handler(req, res) {
@@ -143,7 +186,7 @@ export default async function handler(req, res) {
         });
       }
 
-      const normalizedAll = (paged.items || []).map((item, idx) => {
+      let normalizedAll = (paged.items || []).map((item, idx) => {
         const num = extractNumberValue(item);
         const countryLabel = extractCountryLabel(item);
         const rate = item.a2p_rate ?? item.rate ?? '';
@@ -155,6 +198,10 @@ export default async function handler(req, res) {
           rate: rate !== '' ? `${rate} ${currency}`.trim() : ''
         };
       });
+
+      if (!normalizedAll.length) {
+        normalizedAll = await fetchFallbackNumbersFromMessages();
+      }
 
       const countries = Array.from(
         new Set(normalizedAll.map(n => n.range_name).filter(Boolean))
@@ -197,7 +244,7 @@ export default async function handler(req, res) {
         });
       }
 
-      const items = extractList(resp.json);
+      const items = findFirstArray(resp.json);
       const match = items.find(m =>
         String(m.id || '') === String(id) ||
         extractNumberValue(m) === String(id)
@@ -256,7 +303,7 @@ export default async function handler(req, res) {
         });
       }
 
-      const items = extractList(resp.json);
+      const items = findFirstArray(resp.json);
       const mapped = items.map(m => ({
         phone_number: extractNumberValue(m) || '—',
         otp_message: m.message || m.otp_message || m.otp || '—',
