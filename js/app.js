@@ -1,10 +1,6 @@
-// NZ Virtual Numbers - Main App Logic
-// Developer: Nawab Zada Hacker
-
 (function () {
   'use strict';
 
-  // ---------- State ----------
   let currentUser = null;
   let selectedService = null;
   let selectedCountry = null;
