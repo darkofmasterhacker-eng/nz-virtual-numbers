@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://nz-virtual-numbers.vercel.app/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://nz-virtual-numbers.vercel.app/about.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://nz-virtual-numbers.vercel.app/blog.html</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://nz-virtual-numbers.vercel.app/privacy.html</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://nz-virtual-numbers.vercel.app/blog/how-to-get-free-virtual-number.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://nz-virtual-numbers.vercel.app/blog/why-use-virtual-numbers.html</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://nz-virtual-numbers.vercel.app/blog/telegram-otp-without-sim.html</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://nz-virtual-numbers.vercel.app/blog/best-practices-otp.html</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+</urlset>
