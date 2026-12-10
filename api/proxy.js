@@ -50,16 +50,16 @@ function extractNumberValue(item) {
   ).trim();
 }
 
-function extractRangeLabel(item) {
+function extractCountryLabel(item) {
   if (!item || typeof item !== 'object') return 'General';
-  return String(
-    item.range_name ||
-    item.range ||
+  const raw =
     item.country_name ||
     item.country ||
+    item.range_name ||
+    item.range ||
     item.source ||
-    'General'
-  ).trim();
+    'General';
+  return String(raw).trim() || 'General';
 }
 
 async function fetchIvasV1(pathWithQuery) {
@@ -80,6 +80,37 @@ async function fetchIvasV1(pathWithQuery) {
     json = null;
   }
   return { ok: r.ok, status: r.status, text, json };
+}
+
+async function fetchAllNumbersPages() {
+  const combined = [];
+  const seen = new Set();
+
+  for (let page = 1; page <= 10; page++) {
+    const resp = await fetchIvasV1(`/numbers?per_page=100&page=${page}`);
+    if (!resp.ok || isHtml(resp.text)) {
+      if (page === 1) return { error: resp };
+      break;
+    }
+
+    const list = extractList(resp.json).filter(item => Boolean(extractNumberValue(item)));
+    if (!list.length) break;
+
+    let addedThisPage = 0;
+    for (const item of list) {
+      const num = extractNumberValue(item);
+      const key = `${String(item.id || '')}__${num}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        combined.push(item);
+        addedThisPage++;
+      }
+    }
+
+    if (addedThisPage === 0 || list.length < 100) break;
+  }
+
+  return { items: combined };
 }
 
 export default async function handler(req, res) {
@@ -104,74 +135,63 @@ export default async function handler(req, res) {
       const service = String(params?.service || 'all').toLowerCase().trim();
       const country = String(params?.country || 'all').trim();
 
-      const resp = await fetchIvasV1('/numbers?per_page=100&page=1');
-
-      if (!resp.ok || isHtml(resp.text)) {
+      const paged = await fetchAllNumbersPages();
+      if (paged.error) {
         return res.status(200).json({
           success: false,
-          message: `IVASMS API returned ${resp.status}. Verify endpoint & API key permissions.`
+          message: `IVASMS API returned ${paged.error.status}. Verify endpoint & API key permissions.`
         });
       }
 
-      const rawList = extractList(resp.json).filter(item => Boolean(extractNumberValue(item)));
-
-      const normalizedAll = rawList.map((item, idx) => {
+      const normalizedAll = (paged.items || []).map((item, idx) => {
         const num = extractNumberValue(item);
-        const rangeLabel = extractRangeLabel(item);
+        const countryLabel = extractCountryLabel(item);
         const rate = item.a2p_rate ?? item.rate ?? '';
         const currency = item.currency || '';
         return {
           id: String(item.id || num || idx),
           number: num,
-          range_name: rangeLabel,
+          range_name: countryLabel,
           rate: rate !== '' ? `${rate} ${currency}`.trim() : '',
           raw: item
         };
       });
 
-      const countries = Array.from(
-        new Set(normalizedAll.map(n => n.range_name).filter(Boolean))
-      );
-
-      let filtered = normalizedAll;
-      if (country && country !== 'all' && country !== '0') {
-        const cLower = country.toLowerCase();
-        filtered = filtered.filter(n => n.range_name.toLowerCase().includes(cLower));
-      }
-
+      let serviceScoped = normalizedAll;
       if (service && service !== 'all' && service !== 'ot') {
         const svcObj = SERVICES.find(s => s.id === service);
         const keywords = [service, svcObj?.name?.toLowerCase()].filter(Boolean);
-        const svcMatched = filtered.filter(n => {
+        const svcMatched = normalizedAll.filter(n => {
           const textBlob = JSON.stringify(n.raw || {}).toLowerCase();
           return keywords.some(k => textBlob.includes(k));
         });
         if (svcMatched.length > 0) {
-          filtered = svcMatched;
+          serviceScoped = svcMatched;
         }
       }
 
-      const listToShow = filtered.length > 0 ? filtered : normalizedAll;
+      const countries = Array.from(
+        new Set(serviceScoped.map(n => n.range_name).filter(Boolean))
+      );
 
-      if (!listToShow.length) {
-        return res.status(200).json({
-          success: false,
-          message: 'No number available right now. Try another service.'
-        });
+      let filtered = serviceScoped;
+      if (country && country !== 'all' && country !== '0') {
+        const cLower = country.toLowerCase();
+        filtered = serviceScoped.filter(n => n.range_name.toLowerCase() === cLower || n.range_name.toLowerCase().includes(cLower));
       }
 
-      const first = listToShow[0];
+      const first = filtered[0] || null;
 
       return res.status(200).json({
         success: true,
         data: {
-          id: first.id,
-          number: first.number,
-          range_name: first.range_name,
+          id: first ? first.id : '',
+          number: first ? first.number : '',
+          range_name: first ? first.range_name : '',
           status: 'waiting',
-          total: listToShow.length,
+          total: filtered.length,
           countries,
-          numbers: listToShow.map(n => ({
+          numbers: filtered.map(n => ({
             id: n.id,
             number: n.number,
             range_name: n.range_name,
