@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin · NZ Virtual Numbers</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    .admin-login {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .admin-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 36px;
+      max-width: 400px;
+      width: 100%;
+      box-shadow: var(--shadow);
+    }
+    .admin-box h1 {
+      font-size: 1.5rem;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+    .admin-box .sub {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-bottom: 24px;
+    }
+    #admin-app { display: none; }
+    #admin-app.show { display: block; }
+    .admin-nav {
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .admin-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+    }
+    .stat-card .num {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+    .stat-card .label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    .admin-table th, .admin-table td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .admin-table th {
+      background: var(--bg3);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+    }
+    .admin-table tr:hover td {
+      background: rgba(0, 212, 255, 0.04);
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 10px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: rgba(0, 212, 255, 0.12);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+  </style>
+</head>
+<body>
+
+  <!-- Admin Login -->
+  <div id="admin-login" class="admin-login">
+    <div class="admin-box">
+      <h1><i class="fas fa-shield-alt" style="color:var(--primary)"></i> Admin Panel</h1>
+      <p class="sub">NZ Virtual Numbers · Restricted Access</p>
+      <form id="admin-login-form">
+        <div class="form-group">
+          <label>Admin Email (Gmail)</label>
+          <input type="email" id="admin-email" required placeholder="admin@gmail.com" />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="admin-pass" required placeholder="••••••••" />
+        </div>
+        <div class="form-error" id="admin-error"></div>
+        <button type="submit" class="btn btn-primary btn-full btn-lg" style="margin-top:8px;">
+          <i class="fas fa-lock"></i> Login as Admin
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Dashboard -->
+  <div id="admin-app">
+    <div class="admin-nav">
+      <div style="font-weight:700;display:flex;align-items:center;gap:8px;">
+        <i class="fas fa-shield-alt" style="color:var(--primary)"></i>
+        Admin · NZ Virtual Numbers
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span id="admin-name" style="font-size:0.85rem;color:var(--text-muted)"></span>
+        <button id="admin-logout" class="btn-sm btn-danger">Logout</button>
+      </div>
+    </div>
+
+    <div class="container" style="padding-top:28px;">
+      <div class="admin-stats">
+        <div class="stat-card">
+          <div class="num" id="stat-users">0</div>
+          <div class="label">Total Users</div>
+        </div>
+        <div class="stat-card">
+          <div class="num" id="stat-visitors">0</div>
+          <div class="label">Visitors Logged</div>
+        </div>
+        <div class="stat-card">
+          <div class="num" id="stat-numbers">0</div>
+          <div class="label">Numbers Used</div>
+        </div>
+        <div class="stat-card">
+          <div class="num" id="stat-online">—</div>
+          <div class="label">Panel Status</div>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="users">Users</button>
+        <button class="tab-btn" data-tab="visitors">Visitors / IPs</button>
+        <button class="tab-btn" data-tab="numbers">Number Logs</button>
+      </div>
+
+      <!-- Users Tab -->
+      <div class="tab-panel active" id="tab-users">
+        <div class="card">
+          <div class="card-header">
+            <h3>Registered Users</h3>
+            <button class="btn-sm btn-outline" onclick="loadUsers()"><i class="fas fa-sync"></i> Refresh</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Numbers Used</th>
+                  <th>Last IP</th>
+                  <th>Last Seen</th>
+                  <th>Joined</th>
+                </tr>
+              </thead>
+              <tbody id="users-tbody">
+                <tr><td colspan="6" style="text-align:center;color:var(--text-muted)">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Visitors Tab -->
+      <div class="tab-panel" id="tab-visitors">
+        <div class="card">
+          <div class="card-header">
+            <h3>Visitor Log (IP Addresses)</h3>
+            <button class="btn-sm btn-outline" onclick="loadVisitors()"><i class="fas fa-sync"></i> Refresh</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Name / Guest</th>
+                  <th>Email</th>
+                  <th>IP Address</th>
+                  <th>User Agent</th>
+                  <th>Time</th>
+                </tr>
+              </thead>
+              <tbody id="visitors-tbody">
+                <tr><td colspan="5" style="text-align:center;color:var(--text-muted)">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Number Logs Tab -->
+      <div class="tab-panel" id="tab-numbers">
+        <div class="card">
+          <div class="card-header">
+            <h3>Numbers Used by Users</h3>
+            <button class="btn-sm btn-outline" onclick="loadNumberLogs()"><i class="fas fa-sync"></i> Refresh</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Email</th>
+                  <th>Phone Number</th>
+                  <th>Service</th>
+                  <th>Country</th>
+                  <th>Time</th>
+                </tr>
+              </thead>
+              <tbody id="numbers-tbody">
+                <tr><td colspan="6" style="text-align:center;color:var(--text-muted)">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-database-compat.js"></script>
+  <script src="/js/firebase-config.js"></script>
+  <script>
+    // Admin emails - add your Gmail here (must also exist in Firebase Auth)
+    // Security mainly comes from Firebase rules + Auth. This is client-side gate.
+    const ADMIN_EMAILS = [
+      // Add your admin Gmail(s) after creating the user in Firebase Auth
+      // Example: 'youradmin@gmail.com'
+    ];
+
+    let adminUser = null;
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    function fmtTime(ts) {
+      if (!ts) return '—';
+      return new Date(ts).toLocaleString();
+    }
+
+    // Login
+    document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('admin-email').value.trim().toLowerCase();
+      const pass = document.getElementById('admin-pass').value;
+      const errEl = document.getElementById('admin-error');
+      errEl.classList.remove('show');
+
+      try {
+        const cred = await auth.signInWithEmailAndPassword(email, pass);
+        // Optional: restrict to specific emails if list is filled
+        if (ADMIN_EMAILS.length > 0 && !ADMIN_EMAILS.includes(email)) {
+          await auth.signOut();
+          errEl.textContent = 'This account is not authorized as admin';
+          errEl.classList.add('show');
+          return;
+        }
+        adminUser = cred.user;
+        showAdmin();
+      } catch (err) {
+        errEl.textContent = err.message || 'Login failed';
+        errEl.classList.add('show');
+      }
+    });
+
+    document.getElementById('admin-logout').addEventListener('click', () => {
+      auth.signOut().then(() => {
+        document.getElementById('admin-app').classList.remove('show');
+        document.getElementById('admin-login').style.display = 'flex';
+      });
+    });
+
+    auth.onAuthStateChanged((user) => {
+      if (user) {
+        const email = (user.email || '').toLowerCase();
+        if (ADMIN_EMAILS.length === 0 || ADMIN_EMAILS.includes(email)) {
+          adminUser = user;
+          showAdmin();
+        }
+      }
+    });
+
+    function showAdmin() {
+      document.getElementById('admin-login').style.display = 'none';
+      document.getElementById('admin-app').classList.add('show');
+      document.getElementById('admin-name').textContent = adminUser.email;
+      loadUsers();
+      loadVisitors();
+      loadNumberLogs();
+      document.getElementById('stat-online').textContent = 'Online';
+    }
+
+    async function loadUsers() {
+      const tbody = document.getElementById('users-tbody');
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center">Loading...</td></tr>';
+      try {
+        const snap = await db.ref('users').once('value');
+        const users = snap.val() || {};
+        const list = Object.entries(users).map(([uid, u]) => ({ uid, ...u }));
+        document.getElementById('stat-users').textContent = list.length;
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No users yet</td></tr>';
+          return;
+        }
+        list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        tbody.innerHTML = list.map(u => `
+          <tr>
+            <td>${u.name || '—'}</td>
+            <td>${u.email || '—'}</td>
+            <td><strong>${u.numbersUsed || 0}</strong></td>
+            <td><code>${u.lastIp || '—'}</code></td>
+            <td>${fmtTime(u.lastSeen)}</td>
+            <td>${fmtTime(u.createdAt)}</td>
+          </tr>
+        `).join('');
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="6" style="color:var(--danger)">Error: ${e.message}</td></tr>`;
+      }
+    }
+
+    async function loadVisitors() {
+      const tbody = document.getElementById('visitors-tbody');
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center">Loading...</td></tr>';
+      try {
+        const snap = await db.ref('visitors').orderByChild('ts').limitToLast(100).once('value');
+        const data = snap.val() || {};
+        const list = Object.values(data).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+        document.getElementById('stat-visitors').textContent = list.length;
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">No visitors logged</td></tr>';
+          return;
+        }
+        tbody.innerHTML = list.map(v => `
+          <tr>
+            <td>${v.name || 'Guest'}</td>
+            <td>${v.email || '—'}</td>
+            <td><code>${v.ip || '—'}</code></td>
+            <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:0.75rem" title="${(v.userAgent||'').replace(/"/g,'')}">${(v.userAgent || '—').slice(0, 60)}</td>
+            <td>${fmtTime(v.ts)}</td>
+          </tr>
+        `).join('');
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="5" style="color:var(--danger)">Error: ${e.message}</td></tr>`;
+      }
+    }
+
+    async function loadNumberLogs() {
+      const tbody = document.getElementById('numbers-tbody');
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center">Loading...</td></tr>';
+      try {
+        const snap = await db.ref('numberLogs').orderByChild('ts').limitToLast(150).once('value');
+        const data = snap.val() || {};
+        const list = Object.values(data).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+        document.getElementById('stat-numbers').textContent = list.length;
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No number usage yet</td></tr>';
+          return;
+        }
+        tbody.innerHTML = list.map(n => `
+          <tr>
+            <td>${n.name || '—'}</td>
+            <td>${n.email || '—'}</td>
+            <td><code>${n.phone || '—'}</code></td>
+            <td>${n.service || '—'}</td>
+            <td>${n.country || '—'}</td>
+            <td>${fmtTime(n.ts)}</td>
+          </tr>
+        `).join('');
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="6" style="color:var(--danger)">Error: ${e.message}</td></tr>`;
+      }
+    }
+
+    // Expose for refresh buttons
+    window.loadUsers = loadUsers;
+    window.loadVisitors = loadVisitors;
+    window.loadNumberLogs = loadNumberLogs;
+  </script>
+</body>
+</html>
