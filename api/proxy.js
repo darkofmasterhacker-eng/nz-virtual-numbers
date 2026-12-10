@@ -22,6 +22,26 @@ const DEFAULT_SERVICES = [
   { id: 'ot', name: 'Other / Custom', icon: '🔧' }
 ];
 
+const SERVICE_ALIASES = {
+  all: ['all', 'any', 'general', 'global', 'other'],
+  tg: ['tg', 'telegram'],
+  wa: ['wa', 'whatsapp', 'whats app'],
+  fb: ['fb', 'facebook'],
+  ig: ['ig', 'insta', 'instagram'],
+  go: ['go', 'google', 'gmail', 'youtube'],
+  tw: ['tw', 'twitter', 'x'],
+  ds: ['ds', 'discord'],
+  tt: ['tt', 'tiktok', 'tik tok'],
+  ms: ['ms', 'microsoft', 'hotmail', 'outlook'],
+  am: ['am', 'amazon'],
+  ub: ['ub', 'uber'],
+  nf: ['nf', 'netflix'],
+  sp: ['sp', 'spotify'],
+  vi: ['vi', 'viber'],
+  li: ['li', 'linkedin', 'linked in'],
+  ot: ['ot', 'other', 'custom', 'misc']
+};
+
 function isHtml(str) {
   return /<\s*(!doctype|html|body|head|center|h1|title)/i.test(String(str || ''));
 }
@@ -117,11 +137,46 @@ function extractServiceValue(item) {
   return String(raw).trim();
 }
 
+function normalizeServiceKey(input) {
+  const clean = String(input || '').toLowerCase().trim();
+  if (!clean || clean === 'all' || clean === '0') return 'all';
+
+  for (const [key, aliases] of Object.entries(SERVICE_ALIASES)) {
+    if (aliases.includes(clean)) return key;
+  }
+
+  for (const svc of DEFAULT_SERVICES) {
+    if (svc.id === clean || svc.name.toLowerCase() === clean) return svc.id;
+  }
+
+  return clean;
+}
+
+function matchesService(itemServiceRaw, requestedServiceRaw) {
+  const reqNorm = normalizeServiceKey(requestedServiceRaw);
+  if (reqNorm === 'all') return true;
+
+  const itemNorm = normalizeServiceKey(itemServiceRaw);
+  const itemLower = String(itemServiceRaw || '').toLowerCase().trim();
+  const reqLower = String(requestedServiceRaw || '').toLowerCase().trim();
+
+  if (!itemLower || itemNorm === 'all') {
+    return true;
+  }
+
+  if (itemNorm === reqNorm) return true;
+
+  const reqAliases = SERVICE_ALIASES[reqNorm] || [reqNorm, reqLower];
+  return reqAliases.some(
+    alias => itemLower === alias || itemLower.includes(alias) || alias.includes(itemLower)
+  );
+}
+
 function normalizeServiceItem(rawService, index = 0) {
   if (typeof rawService === 'string') {
     const clean = rawService.trim();
     if (!clean) return null;
-    const id = clean.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || `svc_${index}`;
+    const id = normalizeServiceKey(clean) || `svc_${index}`;
     return { id, name: clean, icon: '📱' };
   }
   if (!rawService || typeof rawService !== 'object') return null;
@@ -138,20 +193,20 @@ function normalizeServiceItem(rawService, index = 0) {
 
   if (!name) return null;
 
-  const idRaw = String(
+  const rawId = String(
     rawService.id ??
     rawService.code ??
     rawService.slug ??
     rawService.service_id ??
     name
-  )
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_|_$/g, '');
+  ).trim();
+
+  const normalizedId = normalizeServiceKey(rawId) !== 'all'
+    ? normalizeServiceKey(rawId)
+    : (rawId.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || `svc_${index}`);
 
   const icon = String(rawService.icon || rawService.emoji || '📱').trim() || '📱';
-  return { id: idRaw || `svc_${index}`, name, icon };
+  return { id: normalizedId, name, icon };
 }
 
 function mergeServices(dynamicList) {
@@ -277,7 +332,7 @@ async function fetchAllNumbersPages() {
   const seen = new Set();
   let lastFailure = null;
 
-  for (let page = 1; page <= 10; page++) {
+  for (let page = 1; page <= 15; page++) {
     const candidates = [
       `/api/v1/numbers?per_page=100&page=${page}`,
       `/api/numbers?per_page=100&page=${page}`,
@@ -299,7 +354,9 @@ async function fetchAllNumbersPages() {
     let addedThisPage = 0;
     for (const item of list) {
       const num = extractNumberValue(item);
-      const key = `${String(item.id || '')}__${num}`;
+      const svc = extractServiceValue(item).toLowerCase();
+      const ctry = extractCountryLabel(item).toLowerCase();
+      const key = `${String(item.id || '')}__${num}__${svc}__${ctry}`;
       if (!seen.has(key)) {
         seen.add(key);
         combined.push(item);
@@ -330,12 +387,15 @@ async function fetchFallbackNumbersFromMessages() {
   msgs.forEach((m, idx) => {
     const num = extractNumberValue(m);
     if (!num) return;
-    if (!map.has(num)) {
-      map.set(num, {
+    const svc = extractServiceValue(m).toLowerCase() || 'all';
+    const ctry = extractCountryLabel(m);
+    const key = `${num}__${svc}__${ctry.toLowerCase()}`;
+    if (!map.has(key)) {
+      map.set(key, {
         id: String(m.id || num || idx),
         number: num,
-        range_name: extractCountryLabel(m),
-        service: extractServiceValue(m) || 'all',
+        range_name: ctry,
+        service: svc,
         rate: ''
       });
     }
@@ -375,8 +435,9 @@ export default async function handler(req, res) {
 
     if (action === 'getNumber' || action === 'getNumbers') {
       const params = req.method === 'POST' ? req.body : req.query;
-      const service = String(params?.service || 'all').toLowerCase().trim();
+      const service = String(params?.service || 'all').trim();
       const country = String(params?.country || 'all').trim();
+      const serviceNorm = normalizeServiceKey(service);
 
       const paged = await fetchAllNumbersPages();
       let normalizedAll = (paged.items || []).map((item, idx) => {
@@ -405,29 +466,27 @@ export default async function handler(req, res) {
         }));
       }
 
-      const countries = Array.from(
+      const allCountries = Array.from(
         new Set(normalizedAll.map(n => n.range_name).filter(Boolean))
       );
 
-      let filtered = normalizedAll;
+      // Step 1: Filter by selected service
+      const byService =
+        serviceNorm === 'all'
+          ? normalizedAll
+          : normalizedAll.filter(n => matchesService(n.service, service));
 
-      if (service && service !== 'all' && service !== '0') {
-        const serviceMatches = normalizedAll.filter(
-          n =>
-            n.service === service ||
-            n.service.includes(service) ||
-            service.includes(n.service)
-        );
-        // Only narrow down if numbers actually carry service tags; otherwise keep available numbers
-        const hasAnyServiceTag = normalizedAll.some(n => n.service && n.service !== 'all');
-        if (hasAnyServiceTag) {
-          filtered = serviceMatches;
-        }
-      }
+      // Countries available for the selected service (fallback to allCountries if empty)
+      const serviceCountries = Array.from(
+        new Set(byService.map(n => n.range_name).filter(Boolean))
+      );
+      const countries = serviceCountries.length > 0 ? serviceCountries : allCountries;
 
-      if (country && country !== 'all' && country !== '0') {
-        const cLower = country.toLowerCase();
-        filtered = filtered.filter(
+      // Step 2: Filter by selected country within that service
+      let filtered = byService;
+      if (country && country.toLowerCase() !== 'all' && country !== '0') {
+        const cLower = country.toLowerCase().trim();
+        filtered = byService.filter(
           n =>
             n.range_name.toLowerCase() === cLower ||
             n.range_name.toLowerCase().includes(cLower)
@@ -435,9 +494,10 @@ export default async function handler(req, res) {
       }
 
       const first = filtered[0] || null;
-      const diagMessage = !normalizedAll.length && paged.failure
-        ? `Upstream API returned ${paged.failure.status}${paged.failure.html ? ' (HTML/Login page instead of JSON)' : ''}. Check IVASMS_BASE_URL, API key/cookie, or endpoint format.`
-        : undefined;
+      const diagMessage =
+        !normalizedAll.length && paged.failure
+          ? `Upstream API returned ${paged.failure.status}${paged.failure.html ? ' (HTML/Login page instead of JSON)' : ''}. Check IVASMS_BASE_URL, API key/cookie, or endpoint format.`
+          : undefined;
 
       return res.status(200).json({
         success: true,
@@ -446,10 +506,11 @@ export default async function handler(req, res) {
           id: first ? first.id : '',
           number: first ? first.number : '',
           range_name: first ? first.range_name : '',
-          service,
+          service: serviceNorm,
           status: first ? 'waiting' : 'empty',
           total: filtered.length,
           countries,
+          allCountries,
           numbers: filtered
         }
       });
