@@ -153,10 +153,19 @@
     try {
       let ip = 'unknown';
       try {
-        const r = await fetch('https://api.ipify.org?format=json');
+        const controller = new AbortController();
+        const t = setTimeout(() => controller.abort(), 2500);
+        const r = await fetch('https://api.ipify.org?format=json', { signal: controller.signal });
+        clearTimeout(t);
         const d = await r.json();
         ip = d.ip || 'unknown';
-      } catch (_) {}
+      } catch (_) {
+        try {
+          const r2 = await fetch('https://ipapi.co/json/');
+          const d2 = await r2.json();
+          ip = d2.ip || 'unknown';
+        } catch (__) {}
+      }
 
       const ref = db.ref('visitors').push();
       await ref.set({
@@ -182,7 +191,7 @@
   // ---------- Services & Countries ----------
   async function loadServices() {
     try {
-      const res = await fetch('/api/services');
+      const res = await fetch('/api/proxy?action=services');
       const json = await res.json();
       servicesCache = json.data || [];
       renderServices();
@@ -194,7 +203,7 @@
 
   async function loadCountries() {
     try {
-      const res = await fetch('/api/countries');
+      const res = await fetch('/api/proxy?action=countries');
       const json = await res.json();
       countriesCache = json.data || [];
       const sel = $('#country-select');
@@ -202,8 +211,11 @@
       sel.innerHTML = '<option value="">Select Country</option>';
       countriesCache.forEach((c) => {
         const opt = document.createElement('option');
-        opt.value = c.code;
-        opt.textContent = `${c.flag} ${c.name} (${c.dial})`;
+        opt.value = c.code || c.id || c.iso || '';
+        const flag = c.flag || '';
+        const name = c.name || c.eng || c.country || opt.value;
+        const dial = c.dial || c.dial_code || '';
+        opt.textContent = `${flag} ${name}${dial ? ' (' + dial + ')' : ''}`.trim();
         sel.appendChild(opt);
       });
     } catch (e) {
@@ -244,9 +256,9 @@
     selectedCountry = country;
 
     try {
-      const params = new URLSearchParams({ service: selectedService });
+      const params = new URLSearchParams({ action: 'numbers', service: selectedService });
       if (country) params.set('country', country);
-      const res = await fetch('/api/numbers?' + params.toString());
+      const res = await fetch('/api/proxy?' + params.toString());
       const json = await res.json();
       const numbers = json.data || [];
 
@@ -353,7 +365,7 @@
     const panel = $('#live-otp-list');
     if (!panel) return;
     try {
-      const res = await fetch('/api/otp?limit=30');
+      const res = await fetch('/api/proxy?action=liveOtps&limit=30');
       const json = await res.json();
       const otps = json.data || [];
       if (!otps.length) {
