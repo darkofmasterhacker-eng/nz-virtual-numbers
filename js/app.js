@@ -9,6 +9,8 @@ let currentOrder = null;
 let pollTimer = null;
 let selectedService = { id: 'all', name: 'All Services' };
 let selectedCountry = 'all';
+let latestApiOtps = [];
+let latestBroadcastOtps = [];
 
 const LOCK_KEY = 'nz_tool_unlocked_v1';
 
@@ -140,10 +142,11 @@ function initApp() {
     });
   }
 
+  subscribeBroadcastOtps();
   loadServices();
   loadAvailableNumbers('all', 'All Services', 'all');
   loadLiveOtps();
-  setInterval(loadLiveOtps, 30000);
+  setInterval(loadLiveOtps, 25000);
 
   const balanceBtn = document.getElementById('balanceBtn');
   if (balanceBtn) {
@@ -197,9 +200,12 @@ async function loadServices() {
 }
 
 function selectService(card) {
-  document.querySelectorAll('.service-card').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('#servicesGrid .service-card').forEach(c => c.classList.remove('active'));
   card.classList.add('active');
   selectedService = { id: card.dataset.id, name: card.dataset.name };
+  selectedCountry = 'all';
+  const sel = document.getElementById('countrySelect');
+  if (sel) sel.value = 'all';
   loadAvailableNumbers(selectedService.id, selectedService.name, selectedCountry);
 }
 
@@ -208,7 +214,7 @@ function populateCountries(countries = []) {
   if (!sel) return;
   const prev = selectedCountry;
   const unique = Array.from(new Set(countries.filter(Boolean)));
-  sel.innerHTML = `<option value="all">All Countries / Ranges</option>` +
+  sel.innerHTML = `<option value="all">All Countries</option>` +
     unique.map(c => `<option value="${c}">${c}</option>`).join('');
   if (prev && Array.from(sel.options).some(o => o.value === prev)) {
     sel.value = prev;
@@ -225,23 +231,37 @@ function renderNumbers(numbers = []) {
   if (!listEl) return;
 
   if (!numbers.length) {
-    listEl.innerHTML = '<p class="text-muted">No numbers available right now. Try another service.</p>';
+    listEl.innerHTML = '<p class="text-muted">No numbers available right now. Try another service or country.</p>';
     return;
   }
 
   listEl.innerHTML = numbers.map(n => `
-    <div class="service-card" data-id="${n.id}" data-number="${n.number}" data-range="${n.range_name || ''}" style="cursor:pointer;">
-      <div class="name">${n.number}</div>
-      <div class="text-muted" style="font-size:0.78rem;">${n.range_name || 'Range'}${n.rate ? ' · ' + n.rate : ''}</div>
+    <div class="history-item" data-id="${n.id}" data-number="${n.number}" data-range="${n.range_name || ''}" style="cursor:pointer;">
+      <div class="left">
+        <strong>${n.number}</strong>
+        <span class="text-muted">${n.range_name || 'Country'}${n.rate ? ' · ' + n.rate : ''}</span>
+      </div>
+      <button type="button" class="btn btn-ghost copy-row-btn" data-copy="${n.number}">Copy</button>
     </div>
   `).join('');
 
-  listEl.querySelectorAll('.service-card').forEach(card => {
-    card.addEventListener('click', () => {
+  listEl.querySelectorAll('.copy-row-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const num = btn.dataset.copy;
+      if (num) {
+        navigator.clipboard?.writeText(num);
+        toast('Copied: ' + num);
+      }
+    });
+  });
+
+  listEl.querySelectorAll('.history-item').forEach(row => {
+    row.addEventListener('click', () => {
       selectNumber({
-        id: card.dataset.id,
-        number: card.dataset.number,
-        range_name: card.dataset.range
+        id: row.dataset.id,
+        number: row.dataset.number,
+        range_name: row.dataset.range
       });
     });
   });
@@ -254,6 +274,7 @@ async function loadAvailableNumbers(service, name, country) {
     const r = await fetch(`${API}?action=getNumber&service=${encodeURIComponent(service)}&country=${encodeURIComponent(country)}`);
     const j = await r.json();
     if (!j.success) {
+      populateCountries([]);
       renderNumbers([]);
       toast(j.message || 'No number available right now. Try another service.');
       return;
@@ -305,7 +326,7 @@ async function selectNumber(item) {
   });
 
   startPolling(number);
-  toast('Number ready: ' + number);
+  toast('Selected: ' + number);
 }
 
 function startPolling(id) {
@@ -374,25 +395,51 @@ function loadUserHistory(uid) {
   });
 }
 
+function subscribeBroadcastOtps() {
+  if (!db) return;
+  const q = query(ref(db, 'broadcastOtps'), orderByChild('time'), limitToLast(25));
+  onValue(q, (snap) => {
+    const items = [];
+    snap.forEach(c => {
+      const v = c.val() || {};
+      items.push({
+        phone_number: v.number || v.phone_number || '—',
+        otp_message: v.otp ? `OTP: ${v.otp} ${v.message ? '· ' + v.message : ''}` : (v.message || '—'),
+        range: v.range || 'Live Broadcast',
+        time: v.time || 0
+      });
+    });
+    latestBroadcastOtps = items.reverse();
+    renderCombinedLiveOtps();
+  }, () => {});
+}
+
+function renderCombinedLiveOtps() {
+  const feed = document.getElementById('liveFeed');
+  if (!feed) return;
+  const combined = [...latestBroadcastOtps, ...latestApiOtps];
+  if (!combined.length) {
+    feed.innerHTML = '<p class="text-muted">No live OTPs yet. They appear here when received.</p>';
+    return;
+  }
+  feed.innerHTML = combined.slice(0, 25).map(m => `
+    <div class="otp-item">
+      <div class="num">${m.phone_number || m.number || '—'}</div>
+      <div class="msg">${m.otp_message || m.message || m.otp || '—'}</div>
+      <div class="time">${m.range || ''}</div>
+    </div>
+  `).join('');
+}
+
 async function loadLiveOtps() {
   const feed = document.getElementById('liveFeed');
   if (!feed) return;
   try {
     const r = await fetch(`${API}?action=liveOtps`);
     const j = await r.json();
-    const msgs = j.data?.otp_messages || j.data?.data || [];
-    if (!msgs.length) {
-      feed.innerHTML = '<p class="text-muted">No live OTPs yet. They appear here when received.</p>';
-      return;
-    }
-    feed.innerHTML = msgs.slice(0, 25).map(m => `
-      <div class="otp-item">
-        <div class="num">${m.phone_number || m.number || '—'}</div>
-        <div class="msg">${m.otp_message || m.message || m.otp || '—'}</div>
-        <div class="time">${m.range || ''}</div>
-      </div>
-    `).join('');
+    latestApiOtps = j.data?.otp_messages || j.data?.data || [];
+    renderCombinedLiveOtps();
   } catch {
-    feed.innerHTML = '<p class="text-muted">Live feed unavailable</p>';
+    renderCombinedLiveOtps();
   }
 }
