@@ -1,7 +1,4 @@
-// Unified proxy for IVASMS — keeps API key server-side only
-// Supports: ?action=services | countries | numbers | liveOtps | balance | otp
-
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -11,16 +8,17 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  const apiUrl = (process.env.IVASMS_API_URL || '').replace(/\/$/, '');
-  const apiKey = process.env.IVASMS_API_KEY || '';
+  const apiUrl = String(process.env.IVASMS_API_URL || '').replace(/\/$/, '');
+  const apiKey = String(process.env.IVASMS_API_KEY || '');
 
-  const action = (req.query.action || req.body?.action || '').toLowerCase();
-  const service = req.query.service || req.body?.service || '';
-  const country = req.query.country || req.body?.country || '';
-  const phone = req.query.phone || req.body?.phone || '';
-  const limit = req.query.limit || req.body?.limit || '50';
+  const q = req.query || {};
+  const body = req.body || {};
+  const action = String(q.action || body.action || '').toLowerCase();
+  const service = q.service || body.service || '';
+  const country = q.country || body.country || '';
+  const phone = q.phone || body.phone || '';
+  const limit = q.limit || body.limit || '50';
 
-  // ---------- Helpers ----------
   function demoServices() {
     return [
       { id: 'whatsapp', name: 'WhatsApp', icon: 'fab fa-whatsapp', color: '#25D366' },
@@ -74,77 +72,67 @@ export default async function handler(req, res) {
     ];
   }
 
-  async function callIvasms(path, query = {}) {
-    if (!apiUrl || !apiKey) {
-      return { ok: false, demo: true, data: null };
-    }
-    const url = new URL(apiUrl + path);
-    Object.entries(query).forEach(([k, v]) => {
-      if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v);
-    });
-    // some panels accept key as query
-    if (!url.searchParams.has('key') && !url.searchParams.has('api_key')) {
-      url.searchParams.set('key', apiKey);
-    }
-    const resp = await fetch(url.toString(), {
-      method: 'GET',
-      headers: {
-        'Accept': 'application/json',
-        'Authorization': `Bearer ${apiKey}`,
-        'X-API-Key': apiKey
+  async function callIvasms(path, query) {
+    if (!apiUrl || !apiKey) return { ok: false, demo: true, data: null };
+    try {
+      const url = new URL(apiUrl + path);
+      Object.keys(query || {}).forEach(function (k) {
+        var v = query[k];
+        if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v);
+      });
+      if (!url.searchParams.has('key') && !url.searchParams.has('api_key')) {
+        url.searchParams.set('key', apiKey);
       }
-    });
-    const text = await resp.text();
-    let json = null;
-    try { json = JSON.parse(text); } catch (_) { json = { raw: text }; }
-    return { ok: resp.ok, status: resp.status, data: json };
+      var resp = await fetch(url.toString(), {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+          Authorization: 'Bearer ' + apiKey,
+          'X-API-Key': apiKey
+        }
+      });
+      var text = await resp.text();
+      var json = null;
+      try { json = JSON.parse(text); } catch (e) { json = { raw: text }; }
+      return { ok: resp.ok, status: resp.status, data: json };
+    } catch (e) {
+      return { ok: false, error: String(e.message || e), data: null };
+    }
   }
 
   try {
-    // ========== SERVICES ==========
     if (action === 'services' || action === 'service') {
-      // Try upstream first, fallback to static list
       if (apiUrl && apiKey) {
-        const r = await callIvasms('/services');
+        var r = await callIvasms('/services', {});
         if (r.ok && r.data) {
-          let list = r.data.data || r.data.services || r.data || [];
+          var list = r.data.data || r.data.services || r.data || [];
           if (!Array.isArray(list)) list = [];
-          if (list.length) {
-            return res.status(200).json({ success: true, data: list });
-          }
+          if (list.length) return res.status(200).json({ success: true, data: list });
         }
       }
       return res.status(200).json({ success: true, data: demoServices(), demo: !apiKey });
     }
 
-    // ========== COUNTRIES ==========
     if (action === 'countries' || action === 'country') {
       if (apiUrl && apiKey) {
-        const r = await callIvasms('/countries');
-        if (r.ok && r.data) {
-          let list = r.data.data || r.data.countries || r.data || [];
-          if (!Array.isArray(list)) list = [];
-          if (list.length) {
-            return res.status(200).json({ success: true, data: list });
-          }
+        var r2 = await callIvasms('/countries', {});
+        if (r2.ok && r2.data) {
+          var list2 = r2.data.data || r2.data.countries || r2.data || [];
+          if (!Array.isArray(list2)) list2 = [];
+          if (list2.length) return res.status(200).json({ success: true, data: list2 });
         }
       }
       return res.status(200).json({ success: true, data: demoCountries(), demo: !apiKey });
     }
 
-    // ========== NUMBERS ==========
-    if (action === 'numbers' || action === 'number' || action === 'getnumber') {
-      if (!service) {
-        return res.status(400).json({ success: false, message: 'service required' });
-      }
+    if (action === 'numbers' || action === 'number' || action === 'getnumber' || action === 'get_number') {
       if (apiUrl && apiKey) {
-        // Common IVASMS-style paths — try a few
-        let r = await callIvasms('/numbers', { service, country });
-        if (!r.ok) r = await callIvasms('/getNumber', { service, country });
-        if (!r.ok) r = await callIvasms('/sms', { service, country });
+        var r3 = await callIvasms('/numbers', { service: service, country: country });
+        if (!r3.ok) r3 = await callIvasms('/getNumber', { service: service, country: country });
+        if (!r3.ok) r3 = await callIvasms('/sms', { service: service, country: country });
 
-        let numbers = [];
-        const d = r.data || {};
+        var numbers = [];
+        var d = r3.data || {};
         if (Array.isArray(d)) numbers = d;
         else if (Array.isArray(d.data)) numbers = d.data;
         else if (Array.isArray(d.numbers)) numbers = d.numbers;
@@ -160,57 +148,54 @@ export default async function handler(req, res) {
         success: true,
         demo: true,
         data: [],
-        message: 'Set IVASMS_API_URL and IVASMS_API_KEY in Vercel env'
+        message: 'Set IVASMS_API_URL and IVASMS_API_KEY in Vercel Environment Variables'
       });
     }
 
-    // ========== LIVE OTPs ==========
     if (action === 'liveotps' || action === 'liveotp' || action === 'otp' || action === 'sms') {
       if (apiUrl && apiKey) {
-        const today = new Date();
-        const dd = String(today.getDate()).padStart(2, '0');
-        const mm = String(today.getMonth() + 1).padStart(2, '0');
-        const yyyy = today.getFullYear();
-        const dateStr = `${dd}/${mm}/${yyyy}`;
+        var today = new Date();
+        var dd = String(today.getDate()).padStart(2, '0');
+        var mm = String(today.getMonth() + 1).padStart(2, '0');
+        var yyyy = today.getFullYear();
+        var dateStr = dd + '/' + mm + '/' + yyyy;
 
-        let r = await callIvasms('/sms', { date: dateStr, limit, phone });
-        if (!r.ok) r = await callIvasms('/otp', { limit, phone });
-        if (!r.ok) r = await callIvasms('/messages', { limit });
+        var r4 = await callIvasms('/sms', { date: dateStr, limit: limit, phone: phone });
+        if (!r4.ok) r4 = await callIvasms('/otp', { limit: limit, phone: phone });
+        if (!r4.ok) r4 = await callIvasms('/messages', { limit: limit });
 
-        let otps = [];
-        const d = r.data || {};
-        if (Array.isArray(d)) otps = d;
-        else if (Array.isArray(d.otp_messages)) otps = d.otp_messages;
-        else if (Array.isArray(d.data)) otps = d.data;
-        else if (Array.isArray(d.messages)) otps = d.messages;
+        var otps = [];
+        var d4 = r4.data || {};
+        if (Array.isArray(d4)) otps = d4;
+        else if (Array.isArray(d4.otp_messages)) otps = d4.otp_messages;
+        else if (Array.isArray(d4.data)) otps = d4.data;
+        else if (Array.isArray(d4.messages)) otps = d4.messages;
 
         return res.status(200).json({ success: true, data: otps });
       }
       return res.status(200).json({ success: true, demo: true, data: [] });
     }
 
-    // ========== BALANCE ==========
     if (action === 'balance') {
       if (apiUrl && apiKey) {
-        let r = await callIvasms('/balance');
-        if (!r.ok) r = await callIvasms('/getBalance');
-        const d = r.data || {};
-        const bal = d.balance ?? d.data?.balance ?? d.money ?? null;
-        return res.status(200).json({ success: true, balance: bal, data: d });
+        var r5 = await callIvasms('/balance', {});
+        if (!r5.ok) r5 = await callIvasms('/getBalance', {});
+        var d5 = r5.data || {};
+        var bal = d5.balance != null ? d5.balance : (d5.data && d5.data.balance != null ? d5.data.balance : (d5.money != null ? d5.money : null));
+        return res.status(200).json({ success: true, balance: bal, data: d5 });
       }
       return res.status(200).json({ success: true, demo: true, balance: null });
     }
 
-    // Unknown action
     return res.status(400).json({
       success: false,
-      message: 'Unknown action. Use: services, countries, numbers, liveOtps, balance'
+      message: 'Unknown action. Use: services, countries, numbers, getNumber, liveOtps, balance'
     });
   } catch (err) {
     console.error('Proxy error:', err);
     return res.status(500).json({
       success: false,
-      message: 'Proxy error: ' + (err.message || 'unknown')
+      message: 'Proxy error: ' + (err && err.message ? err.message : 'unknown')
     });
   }
-}
+};
