@@ -11,6 +11,7 @@ let selectedService = { id: 'all', name: 'All Services' };
 let selectedCountry = 'all';
 let latestApiOtps = [];
 let latestBroadcastOtps = [];
+let appInitialized = false;
 
 const LOCK_KEY = 'nz_tool_unlocked_v1';
 
@@ -20,14 +21,14 @@ function isUnlocked() {
 
 function unlockTool() {
   localStorage.setItem(LOCK_KEY, '1');
-  document.getElementById('lockGate').classList.add('hidden');
-  document.getElementById('mainSite').classList.remove('hidden');
+  document.getElementById('lockGate')?.classList.add('hidden');
+  document.getElementById('mainSite')?.classList.remove('hidden');
   initApp();
 }
 
 function showLock() {
-  document.getElementById('lockGate').classList.remove('hidden');
-  document.getElementById('mainSite').classList.add('hidden');
+  document.getElementById('lockGate')?.classList.remove('hidden');
+  document.getElementById('mainSite')?.classList.add('hidden');
 }
 
 const verifyBtn = document.getElementById('verifyBtn');
@@ -44,7 +45,6 @@ if (isUnlocked()) {
   showLock();
 }
 
-// ===== TOAST =====
 function toast(msg, ms = 2800) {
   const t = document.getElementById('toast');
   if (!t) return;
@@ -53,8 +53,10 @@ function toast(msg, ms = 2800) {
   setTimeout(() => t.classList.remove('show'), ms);
 }
 
-// ===== AUTH =====
 function initApp() {
+  if (appInitialized) return;
+  appInitialized = true;
+
   const authBtn = document.getElementById('authBtn');
   const logoutBtn = document.getElementById('logoutBtn');
   const profileLink = document.getElementById('profileLink');
@@ -63,11 +65,11 @@ function initApp() {
   if (!authBtn) return;
 
   authBtn.addEventListener('click', () => {
-    document.getElementById('authModal').classList.add('show');
+    document.getElementById('authModal')?.classList.add('show');
   });
 
   window.closeAuth = () => {
-    document.getElementById('authModal').classList.remove('show');
+    document.getElementById('authModal')?.classList.remove('show');
   };
 
   document.querySelectorAll('.tabs button').forEach(btn => {
@@ -75,14 +77,14 @@ function initApp() {
       document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       const tab = btn.dataset.tab;
-      document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
-      document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
+      document.getElementById('loginForm')?.classList.toggle('hidden', tab !== 'login');
+      document.getElementById('registerForm')?.classList.toggle('hidden', tab !== 'register');
     });
   });
 
-  document.getElementById('doLogin').addEventListener('click', async () => {
-    const email = document.getElementById('loginEmail').value.trim();
-    const pass = document.getElementById('loginPass').value;
+  document.getElementById('doLogin')?.addEventListener('click', async () => {
+    const email = document.getElementById('loginEmail')?.value.trim() || '';
+    const pass = document.getElementById('loginPass')?.value || '';
     if (!email || !pass) return toast('Fill all fields');
     try {
       await signInWithEmailAndPassword(auth, email, pass);
@@ -93,10 +95,10 @@ function initApp() {
     }
   });
 
-  document.getElementById('doRegister').addEventListener('click', async () => {
-    const username = document.getElementById('regUser').value.trim();
-    const email = document.getElementById('regEmail').value.trim();
-    const pass = document.getElementById('regPass').value;
+  document.getElementById('doRegister')?.addEventListener('click', async () => {
+    const username = document.getElementById('regUser')?.value.trim() || '';
+    const email = document.getElementById('regEmail')?.value.trim() || '';
+    const pass = document.getElementById('regPass')?.value || '';
     if (!username || !email || !pass) return toast('Fill all fields');
     if (pass.length < 6) return toast('Password min 6 chars');
     try {
@@ -114,23 +116,23 @@ function initApp() {
     }
   });
 
-  logoutBtn.addEventListener('click', () => signOut(auth));
+  logoutBtn?.addEventListener('click', () => signOut(auth));
 
   onAuthStateChanged(auth, async (user) => {
     currentUser = user;
     if (user) {
       authBtn.classList.add('hidden');
-      logoutBtn.classList.remove('hidden');
-      profileLink.classList.remove('hidden');
-      historyCard.classList.remove('hidden');
+      logoutBtn?.classList.remove('hidden');
+      profileLink?.classList.remove('hidden');
+      historyCard?.classList.remove('hidden');
       loadUserHistory(user.uid);
       const ip = await fetchIp();
       update(ref(db, 'users/' + user.uid), { lastIp: ip, lastSeen: Date.now() });
     } else {
       authBtn.classList.remove('hidden');
-      logoutBtn.classList.add('hidden');
-      profileLink.classList.add('hidden');
-      historyCard.classList.add('hidden');
+      logoutBtn?.classList.add('hidden');
+      profileLink?.classList.add('hidden');
+      historyCard?.classList.add('hidden');
     }
   });
 
@@ -161,7 +163,6 @@ function initApp() {
     });
   }
 
-  // visitor log
   (async () => {
     const ip = await fetchIp();
     push(ref(db, 'visitors'), { ip, ua: navigator.userAgent, time: Date.now(), path: location.pathname });
@@ -194,7 +195,7 @@ async function loadServices() {
     grid.querySelectorAll('.service-card').forEach(card => {
       card.addEventListener('click', () => selectService(card));
     });
-  } catch (e) {
+  } catch {
     grid.innerHTML = '<p class="text-muted">Failed to load services</p>';
   }
 }
@@ -203,9 +204,6 @@ function selectService(card) {
   document.querySelectorAll('#servicesGrid .service-card').forEach(c => c.classList.remove('active'));
   card.classList.add('active');
   selectedService = { id: card.dataset.id, name: card.dataset.name };
-  selectedCountry = 'all';
-  const sel = document.getElementById('countrySelect');
-  if (sel) sel.value = 'all';
   loadAvailableNumbers(selectedService.id, selectedService.name, selectedCountry);
 }
 
@@ -281,10 +279,7 @@ async function loadAvailableNumbers(service, name, country) {
     }
 
     populateCountries(j.data?.countries || []);
-    const numbers = Array.isArray(j.data?.numbers) && j.data.numbers.length
-      ? j.data.numbers
-      : (j.data?.number ? [{ id: j.data.id, number: j.data.number, range_name: j.data.range_name || '' }] : []);
-
+    const numbers = Array.isArray(j.data?.numbers) ? j.data.numbers : [];
     renderNumbers(numbers);
   } catch (e) {
     renderNumbers([]);
@@ -295,7 +290,7 @@ async function loadAvailableNumbers(service, name, country) {
 async function selectNumber(item) {
   if (!currentUser) {
     toast('Please login first');
-    document.getElementById('authModal').classList.add('show');
+    document.getElementById('authModal')?.classList.add('show');
     return;
   }
 
@@ -304,12 +299,14 @@ async function selectNumber(item) {
   const name = selectedService.name;
 
   currentOrder = { id, number, service, name };
-  document.getElementById('activeBox').classList.remove('hidden');
-  document.getElementById('activeNumber').textContent = number;
-  document.getElementById('activeService').textContent = `${name}${range_name ? ' (' + range_name + ')' : ''}`;
-  document.getElementById('otpStatus').classList.remove('hidden');
-  document.getElementById('otpStatus').innerHTML = '<span class="pulse"></span> Waiting for OTP…';
-  document.getElementById('otpCode').classList.add('hidden');
+  document.getElementById('activeBox')?.classList.remove('hidden');
+  if (document.getElementById('activeNumber')) document.getElementById('activeNumber').textContent = number;
+  if (document.getElementById('activeService')) document.getElementById('activeService').textContent = `${name}${range_name ? ' (' + range_name + ')' : ''}`;
+  if (document.getElementById('otpStatus')) {
+    document.getElementById('otpStatus').classList.remove('hidden');
+    document.getElementById('otpStatus').innerHTML = '<span class="pulse"></span> Waiting for OTP…';
+  }
+  document.getElementById('otpCode')?.classList.add('hidden');
 
   const histRef = push(ref(db, 'users/' + currentUser.uid + '/numbers'));
   await set(histRef, { id, number, service, name, otp: null, status: 'waiting', createdAt: Date.now() });
@@ -337,10 +334,12 @@ function startPolling(id) {
       const j = await r.json();
       if (j.data && j.data.status === 'received' && j.data.otp) {
         clearInterval(pollTimer);
-        document.getElementById('otpStatus').classList.add('hidden');
+        document.getElementById('otpStatus')?.classList.add('hidden');
         const codeEl = document.getElementById('otpCode');
-        codeEl.textContent = j.data.otp;
-        codeEl.classList.remove('hidden');
+        if (codeEl) {
+          codeEl.textContent = j.data.otp;
+          codeEl.classList.remove('hidden');
+        }
         toast('OTP received!');
         if (currentOrder?.histKey) {
           await update(ref(db, 'users/' + currentUser.uid + '/numbers/' + currentOrder.histKey), {
@@ -365,7 +364,7 @@ document.getElementById('cancelBtn')?.addEventListener('click', async () => {
   try {
     await fetch(`${API}?action=cancel&id=${encodeURIComponent(currentOrder.id)}`);
     if (pollTimer) clearInterval(pollTimer);
-    document.getElementById('activeBox').classList.add('hidden');
+    document.getElementById('activeBox')?.classList.add('hidden');
     currentOrder = null;
     toast('Cancelled');
   } catch { toast('Cancel failed'); }
