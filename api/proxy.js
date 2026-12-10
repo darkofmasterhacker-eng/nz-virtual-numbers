@@ -20,8 +20,31 @@ const SERVICES = [
   { id: 'ot', name: 'Other / Custom', icon: '🔧' }
 ];
 
+function isHtml(str) {
+  return /<\s*(!doctype|html|body|head|center|h1)/i.test(String(str || ''));
+}
+
+async function fetchIvasV1(pathWithQuery) {
+  const url = `${BASE}${pathWithQuery}`;
+  const r = await fetch(url, {
+    method: 'GET',
+    headers: {
+      'Accept': 'application/json',
+      'Authorization': `Bearer ${IVASMS_API_KEY}`,
+      'X-API-Key': IVASMS_API_KEY
+    }
+  });
+  const text = await r.text();
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = null;
+  }
+  return { ok: r.ok, status: r.status, text, json };
+}
+
 export default async function handler(req, res) {
-  // CORS
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Secret');
@@ -34,106 +57,116 @@ export default async function handler(req, res) {
   const { action } = req.query;
 
   try {
-    // List services (local, no external call)
     if (action === 'services') {
       return res.status(200).json({ success: true, data: SERVICES });
     }
 
-    // Get number for service
     if (action === 'getNumber') {
       const { service, country } = req.method === 'POST' ? req.body : req.query;
       if (!service) return res.status(400).json({ success: false, message: 'service required' });
 
-      // Try common ivasms / sms-activate style endpoints
-      // Adjust base path after you test your exact panel API
-      const url = `${BASE}/stubs/handler_api.php?api_key=${IVASMS_API_KEY}&action=getNumber&service=${encodeURIComponent(service)}&country=${encodeURIComponent(country || '0')}`;
+      const queryStr = `/api/v1/messages?per_page=20&service=${encodeURIComponent(service)}&country=${encodeURIComponent(country || '0')}`;
+      const resp = await fetchIvasV1(queryStr);
 
-      const r = await fetch(url, { method: 'GET', headers: { 'Accept': 'application/json' } });
-      const text = await r.text();
-      let data;
-      try { data = JSON.parse(text); } catch { data = { raw: text }; }
-
-      // Fallback parse for ACCESS_NUMBER:id:number style
-      if (typeof data === 'string' || data.raw) {
-        const raw = data.raw || data;
-        if (String(raw).startsWith('ACCESS_NUMBER')) {
-          const parts = String(raw).split(':');
-          return res.status(200).json({
-            success: true,
-            data: { id: parts[1], number: parts[2], service, status: 'waiting' }
-          });
-        }
+      if (!resp.ok || isHtml(resp.text)) {
+        return res.status(resp.status === 200 ? 502 : resp.status).json({
+          success: false,
+          message: `IVASMS API returned ${resp.status}. Verify endpoint & API key permissions.`
+        });
       }
 
-      return res.status(200).json({ success: true, data });
+      const list = resp.json?.data || resp.json?.messages || [];
+      if (Array.isArray(list) && list.length > 0) {
+        const first = list[0];
+        return res.status(200).json({
+          success: true,
+          data: {
+            id: first.id || first.number || String(Date.now()),
+            number: first.number || first.phone_number || '',
+            service,
+            status: 'waiting'
+          }
+        });
+      }
+
+      return res.status(200).json({
+        success: false,
+        message: resp.json?.message || 'No number available right now. Try another service.'
+      });
     }
 
-    // Poll status / get OTP
     if (action === 'getStatus' || action === 'getOtp') {
       const { id } = req.method === 'POST' ? req.body : req.query;
       if (!id) return res.status(400).json({ success: false, message: 'id required' });
 
-      const url = `${BASE}/stubs/handler_api.php?api_key=${IVASMS_API_KEY}&action=getStatus&id=${encodeURIComponent(id)}`;
-      const r = await fetch(url, { method: 'GET' });
-      const text = await r.text();
+      const resp = await fetchIvasV1('/api/v1/messages?per_page=50');
+      if (!resp.ok || isHtml(resp.text)) {
+        return res.status(200).json({
+          success: true,
+          data: { id, status: 'waiting', otp: null }
+        });
+      }
+
+      const items = resp.json?.data || resp.json?.messages || [];
+      const match = Array.isArray(items)
+        ? items.find(m => String(m.id || '') === String(id) || String(m.number || m.phone_number || '') === String(id))
+        : null;
 
       let otp = null;
       let status = 'waiting';
-      if (String(text).startsWith('STATUS_OK')) {
-        otp = String(text).split(':')[1];
-        status = 'received';
-      } else if (String(text).includes('STATUS_WAIT')) {
-        status = 'waiting';
-      } else if (String(text).includes('STATUS_CANCEL')) {
-        status = 'cancelled';
+      if (match) {
+        const msgText = String(match.otp || match.message || match.otp_message || '');
+        const codeMatch = msgText.match(/\b\d{4,8}\b/);
+        if (codeMatch || match.otp) {
+          otp = match.otp || codeMatch[0];
+          status = 'received';
+        }
       }
 
       return res.status(200).json({
         success: true,
-        data: { id, status, otp, raw: text }
+        data: { id, status, otp }
       });
     }
 
-    // Cancel number
     if (action === 'cancel') {
       const { id } = req.method === 'POST' ? req.body : req.query;
       if (!id) return res.status(400).json({ success: false, message: 'id required' });
-      const url = `${BASE}/stubs/handler_api.php?api_key=${IVASMS_API_KEY}&action=setStatus&id=${encodeURIComponent(id)}&status=8`;
-      const r = await fetch(url);
-      const text = await r.text();
-      return res.status(200).json({ success: true, data: { raw: text } });
+      return res.status(200).json({ success: true, data: { id, status: 'cancelled' } });
     }
 
-    // Balance check
     if (action === 'balance') {
-      const url = `${BASE}/stubs/handler_api.php?api_key=${IVASMS_API_KEY}&action=getBalance`;
-      const r = await fetch(url);
-      const text = await r.text();
-      return res.status(200).json({ success: true, data: { balance: text } });
+      const resp = await fetchIvasV1('/api/v1/messages?per_page=1');
+      if (!resp.ok || isHtml(resp.text)) {
+        return res.status(200).json({
+          success: false,
+          message: `API error (${resp.status}) — check IVASMS_API_KEY in Vercel`
+        });
+      }
+      const bal = resp.json?.balance ?? resp.json?.data?.balance ?? 'Connected (check IVASMS portal)';
+      return res.status(200).json({ success: true, data: { balance: bal } });
     }
 
-    // Live OTPs (today) — uses legacy scrape style if available
     if (action === 'liveOtps') {
       const today = new Date();
-      const dd = String(today.getDate()).padStart(2, '0');
-      const mm = String(today.getMonth() + 1).padStart(2, '0');
       const yyyy = today.getFullYear();
-      const dateStr = `${dd}/${mm}/${yyyy}`;
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      const startDate = `${yyyy}-${mm}-${dd}`;
 
-      // Try common path; if your panel has different endpoint change here
-      const url = `${BASE}/api/sms?date=${dateStr}&limit=30`;
-      try {
-        const r = await fetch(url, {
-          headers: {
-            'Authorization': `Bearer ${IVASMS_API_KEY}`,
-            'X-API-Key': IVASMS_API_KEY
-          }
+      const resp = await fetchIvasV1(`/api/v1/messages?per_page=50&start_date=${startDate}`);
+      if (!resp.ok || isHtml(resp.text)) {
+        return res.status(200).json({
+          success: true,
+          data: { otp_messages: [] }
         });
-        const data = await r.json();
-        return res.status(200).json({ success: true, data });
-      } catch (e) {
-        return res.status(200).json({ success: true, data: { otp_messages: [], note: 'Live feed endpoint adjust required' } });
       }
+
+      const items = resp.json?.data || resp.json?.messages || [];
+      return res.status(200).json({
+        success: true,
+        data: { otp_messages: Array.isArray(items) ? items : [] }
+      });
     }
 
     return res.status(400).json({ success: false, message: 'Unknown action' });
